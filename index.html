@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Prakarsa - Premium Workspace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #E5E7EB;
+            color: #1A1A1A;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mobile-container {
+            width: 100%;
+            max-width: 480px;
+            min-height: 100vh;
+            background: #F8F9FA;
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.15);
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .nav-blur {
+            backdrop-filter: blur(16px);
+            background: rgba(255, 255, 255, 0.85);
+        }
+
+        .bento-card {
+            border: 1px solid #F1F3F5;
+            transition: all 0.3s ease;
+            background: white;
+            border-radius: 28px;
+        }
+
+        .bento-card:hover {
+            border-color: #FFD43B;
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px -5px rgba(255, 212, 59, 0.15);
+        }
+
+        .custom-shadow { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.04); }
+        .btn-active:active { transform: scale(0.94); transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1); }
+        .view-transition { animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.9) translateY(20px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .toast-notif { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .bottom-sheet { animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .tab-content { animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .radar-gradient { background: linear-gradient(135deg, #111827 0%, #000000 100%); }
+        .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+        .new-post-highlight { animation: highlightFade 3s ease-out forwards; }
+        @keyframes highlightFade { 0% { background-color: #FEF3C7; } 100% { background-color: white; } }
+    </style>
+</head>
+<body>
+
+<div class="mobile-container" id="app-root">
+    <!-- Audio Elements for Notifications -->
+    <audio id="sound-pop" preload="auto">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="sound-message" preload="auto">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed top-20 left-0 right-0 max-w-[480px] mx-auto px-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Fullscreen Comment Modal (Bottom Sheet) -->
+    <div id="comment-modal" class="fixed inset-0 bg-black/40 z-[90] hidden flex-col justify-end backdrop-blur-sm" onclick="if(event.target === this) UI.closeComments()">
+        <div class="bg-white w-full max-w-[480px] mx-auto rounded-t-[32px] h-[75vh] flex flex-col bottom-sheet shadow-2xl relative">
+            <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mt-4 mb-2"></div>
+            <div class="px-6 pb-3 border-b border-gray-100 flex justify-between items-center">
+                <h3 class="font-800 text-lg">Komentar (<span id="comment-count">0</span>)</h3>
+                <button onclick="UI.closeComments()" class="p-2 bg-gray-50 rounded-full btn-active"><i data-lucide="x" size="20"></i></button>
+            </div>
+            <div id="comment-list" class="flex-1 overflow-y-auto p-6 space-y-5 bg-gray-50/50">
+                <!-- Comments rendered here -->
+            </div>
+            <div class="p-4 bg-white border-t border-gray-100 flex gap-3 items-center">
+                <input type="text" id="comment-input" placeholder="Tulis balasan santai..." class="flex-1 bg-gray-50 border border-gray-200 rounded-full px-5 py-3 text-sm focus:border-yellow-400 focus:bg-white outline-none transition-colors">
+                <button id="send-comment-btn" class="w-12 h-12 shrink-0 bg-black text-white rounded-full flex items-center justify-center btn-active shadow-md"><i data-lucide="send" size="18" class="ml-1"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Preview Overlay -->
+    <div id="img-preview" class="fixed inset-0 bg-black/95 z-[100] hidden flex-col items-center justify-center p-6 backdrop-blur-md" onclick="this.classList.add('hidden')">
+        <button class="absolute top-6 right-6 text-white p-3 bg-white/10 rounded-full backdrop-blur-md btn-active hover:bg-white/20 transition-colors"><i data-lucide="x"></i></button>
+        <img id="preview-src" src="" class="max-w-full max-h-[70vh] rounded-2xl object-contain shadow-2xl">
+        <p id="preview-text" class="text-white/90 text-sm mt-6 text-center font-medium px-4 leading-relaxed"></p>
+    </div>
+
+    <!-- Area Render Halaman Dinamis -->
+    <main id="view-container" class="flex-1 pb-24 flex flex-col bg-gray-50/30"></main>
+
+    <!-- Bottom Navigation (Classic White Theme Reverted) -->
+    <nav id="main-nav" class="fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-white/90 nav-blur border-t border-gray-100 px-6 py-4 flex justify-between items-center z-50 hidden">
+        <button onclick="Router.navigate('home')" class="nav-btn flex flex-col items-center transition-all w-16" data-view="home">
+            <i data-lucide="home"></i>
+            <span class="text-[10px] font-bold mt-1.5">Beranda</span>
+        </button>
+        <button onclick="Router.navigate('messages')" class="nav-btn text-gray-400 flex flex-col items-center relative transition-all w-16" data-view="messages">
+            <i data-lucide="message-square"></i>
+            <span class="text-[10px] font-bold mt-1.5">Pesan</span>
+            <div id="msg-badge" class="absolute top-0 right-3 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white hidden"></div>
+        </button>
+        <div class="relative -mt-10 mx-2">
+            <button onclick="Router.navigate('editor')" class="w-14 h-14 bg-[#FFD43B] text-black rounded-[20px] shadow-xl shadow-yellow-200 flex items-center justify-center btn-active hover:scale-105 transition-transform duration-300">
+                <i data-lucide="plus" stroke-width="3" size="26"></i>
+            </button>
+        </div>
+        <button onclick="Router.navigate('notif')" class="nav-btn text-gray-400 flex flex-col items-center relative transition-all w-16" data-view="notif">
+            <i data-lucide="bell"></i>
+            <span class="text-[10px] font-bold mt-1.5">Notif</span>
+            <div id="notif-badge" class="absolute top-0 right-4 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white hidden"></div>
+        </button>
+        <button onclick="Router.navigate('profile', {uid: Store.state.currentUser, tab: 'posts'})" class="nav-btn text-gray-400 flex flex-col items-center transition-all w-16" data-view="profile">
+            <i data-lucide="user"></i>
+            <span class="text-[10px] font-bold mt-1.5">Profil</span>
+        </button>
+    </nav>
+</div>
+
+<script>
+/**
+ * ==========================================
+ * AUDIO MANAGER
+ * ==========================================
+ */
+const SoundManager = {
+    playPop() {
+        const audio = document.getElementById('sound-pop');
+        if(audio) { audio.currentTime = 0; audio.play().catch(e => console.log('Autoplay blocked')); }
+    },
+    playMessage() {
+        const audio = document.getElementById('sound-message');
+        if(audio) { audio.currentTime = 0; audio.play().catch(e => console.log('Autoplay blocked')); }
+    }
+};
+
+/**
+ * ==========================================
+ * MODULE: STORE (Manajemen State)
+ * ==========================================
+ */
+const Store = {
+    key: 'PRAKARSA_APP_V11',
+    state: {
+        currentUser: null,
+        following: [], 
+        savedPosts: [], 
+        users: {},
+        posts: [],
+        projects: {}, 
+        notifs: [],
+        messages: [] 
+    },
+
+    init() {
+        const saved = localStorage.getItem(this.key);
+        if (saved) {
+            this.state = JSON.parse(saved);
+        } else {
+            this.seedDatabase();
+        }
+    },
+
+    save() {
+        localStorage.setItem(this.key, JSON.stringify(this.state));
+        Router.updateNavUI();
+    },
+
+    seedDatabase() {
+        this.state.users = {
+            'ahmad': { id: 'ahmad', name: 'Ahmad Tech', handle: '@ahmad_tech', avatar: 'bg-blue-500', avatarUrl: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=200&h=200&fit=crop', initial: 'A', bio: 'Tech Enthusiast. Exploring Web3 & AI.', verified: true },
+            'rendra': { id: 'rendra', name: 'Rendra Pena', handle: '@pena_sastra', avatar: 'bg-amber-600', avatarUrl: null, initial: 'R', bio: 'Penulis. Merangkai realitas menjadi fiksi.', verified: false },
+            'sena': { id: 'sena', name: 'Sena Politika', handle: '@sena_pol', avatar: 'bg-slate-800', avatarUrl: null, initial: 'S', bio: 'Analis Kebijakan Publik & Pengamat Politik.', verified: true },
+            'nisa': { id: 'nisa', name: 'Nisa Peka', handle: '@nisa_sosial', avatar: 'bg-emerald-500', avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&h=200&fit=crop', initial: 'N', bio: 'Sosiolog. Mempelajari perilaku komunal urban.', verified: false },
+            'kiki': { id: 'kiki', name: 'Kiki Desain', handle: '@kikidesign', avatar: 'bg-pink-500', avatarUrl: null, initial: 'K', bio: 'UI/UX Designer. Suka kopi dan grid system.', verified: false },
+            'leo': { id: 'leo', name: 'Leo Musik', handle: '@leochords', avatar: 'bg-indigo-500', avatarUrl: null, initial: 'L', bio: 'Indie Musician. Mencari inspirasi.', verified: false }
+        };
+        
+        this.state.projects = {
+            201: { id: 201, uid: 'rendra', title: 'Antologi Puisi Digital', type: 'Sastra', category: 'Diskusi', gated: true, icon: 'book-open' },
+            202: { id: 202, uid: 'ahmad', title: 'Mastering React Tailwind', type: 'Teknologi', category: 'Kursus', gated: false, icon: 'monitor-play' },
+            203: { id: 203, uid: 'sena', title: 'Sentimen Anak Muda', type: 'Politik', category: 'Survei', gated: false, icon: 'pie-chart' }
+        };
+
+        this.state.posts = [
+            { id: 1005, uid: 'kiki', content: 'Hari ini ngerjain revisi logo sampai mata sepet. Klien minta dibikin "lebih pop" tapi pakai warna pastel. Ada saran? 😭', img: null, likes: 120, comments: [{id: 1, uid: 'ahmad', text: 'Kasih gradien tipis aja, Ki! Biar aman.'}], time: '30m', projectId: null, isLiked: false, visibility: 'public', isNew: false },
+            { id: 1006, uid: 'leo', content: 'Lagu favorit minggu ini buat nemenin *deep work*. Vibenya pas banget buat fokus.\nhttps://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT', img: null, likes: 85, comments: [], time: '1j', projectId: null, isLiked: false, visibility: 'public', isNew: false },
+            { id: 1004, uid: 'ahmad', content: 'Pelajari dasar-dasar UI/UX di video terbaru saya. Sangat cocok untuk pemula yang ingin belajar struktur layout yang benar! 👇\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ', img: null, likes: 234, comments: [{id: 2, uid: 'kiki', text: 'Wah ini ilmu daging nih. Izin sedot mas!'}], time: '2j', projectId: 202, isLiked: false, visibility: 'public', isNew: false },
+            { id: 1007, uid: 'sena', content: 'Saya butuh data riset terbaru. Teman-teman tolong isi polling singkat di ruang survei ini ya.', img: null, likes: 45, comments: [], time: '4j', projectId: 203, isLiked: false, visibility: 'public', isNew: false },
+            { id: 1001, uid: 'rendra', content: 'Sastra bukan sekadar merangkai kata, tapi menangkap jiwa zaman. Mari berdiskusi santai di ruang ini.', img: null, likes: 342, comments: [], time: '5j', projectId: 201, isLiked: false, visibility: 'public', isNew: false }
+        ];
+
+        this.state.messages = [
+            { id: 1, from: 'ahmad', to: 'me', text: 'Halo bro! Beranda udah gue bikin hidup nih. Lu cek aja nanti bakal ada postingan sama komen yang masuk otomatis.', time: '10:00', read: false }
+        ];
+
+        this.save();
+    },
+
+    createNotification(uid, type, text, fromId) {
+        if(uid === fromId) return;
+        const newNotif = { id: Date.now(), uid, from: fromId, type, text, time: 'Baru saja', read: false };
+        this.state.notifs.unshift(newNotif);
+        this.save();
+        if(this.state.currentUser === uid) {
+            UI.showToast(`${this.state.users[fromId].name} ${text}`);
+            SoundManager.playPop(); // Suara notif pop
+        }
+    }
+};
+
+/**
+ * ==========================================
+ * REAL-TIME SIMULATION ENGINE (V2)
+ * ==========================================
+ */
+const Simulation = {
+    isRunning: false,
+    start() {
+        if(this.isRunning) return;
+        this.isRunning = true;
+        
+        // Engine akan berjalan setiap 15 detik untuk mensimulasikan platform yang hidup
+        setInterval(() => {
+            if(!Store.state.currentUser) return;
+            
+            const actions = ['like', 'comment', 'new_post'];
+            const action = actions[Math.floor(Math.random() * actions.length)];
+            const botIds = ['ahmad', 'kiki', 'sena', 'rendra', 'leo', 'nisa'];
+            const randomBot = botIds[Math.floor(Math.random() * botIds.length)];
+            
+            // Simulasi Like & Komentar pada postingan User
+            if(action === 'like' || action === 'comment') {
+                const myPosts = Store.state.posts.filter(p => p.uid === Store.state.currentUser && p.visibility === 'public');
+                if(myPosts.length > 0) {
+                    const targetPost = myPosts[Math.floor(Math.random() * myPosts.length)];
+                    
+                    if(action === 'like') {
+                        targetPost.likes++;
+                        Store.createNotification(Store.state.currentUser, 'like', 'menyukai kiriman Anda.', randomBot);
+                    } else {
+                        const botComments = ["Keren banget!", "Setuju sih sama opini ini.", "Wah, insight baru nih.", "Cakep bro!", "Gue nyimak dulu ya."];
+                        const text = botComments[Math.floor(Math.random() * botComments.length)];
+                        targetPost.comments.push({id: Date.now(), uid: randomBot, text: text});
+                        Store.createNotification(Store.state.currentUser, 'comment', `berkomentar: "${text}"`, randomBot);
+                    }
+                    Store.save();
+                    
+                    // Update UI jika user sedang buka Home atau Profil
+                    if(Router.current === 'home' || Router.current === 'profile') {
+                        Router.render();
+                    } else if (UI.activePostId === targetPost.id) {
+                        UI.renderCommentsList(targetPost.id); // Update modal komen jika sedang dibuka
+                    }
+                }
+            } 
+            // Simulasi Postingan Baru di Feed
+            else if (action === 'new_post') {
+                const botPosts = [
+                    "Baru nemu *tools* AI keren buat ningkatin produktivitas desain. Nanti gue share ya di ruang kursus!",
+                    "Gimana pendapat kalian soal industri kreatif yang makin kompetitif akhir-akhir ini?",
+                    "Ada yang lagi baca buku seru minggu ini? Minta rekomendasinya dong buat nemenin weekend.",
+                    "Kerjaan lagi numpuk banget, butuh asupan kopi extra. Semangat pejuang deadline! ☕️",
+                    "Dengerin lagu indie lama ternyata vibesnya masih asik banget buat dipakai *deep work*."
+                ];
+                const text = botPosts[Math.floor(Math.random() * botPosts.length)];
+                
+                const newPost = {
+                    id: Date.now(), uid: randomBot, content: text, img: null, likes: 0, comments: [], time: 'Baru saja', isLiked: false, visibility: 'public', isNew: true
+                };
+                
+                Store.state.posts.unshift(newPost);
+                Store.save();
+                
+                // Update beranda secara diam-diam (tanpa toast & suara)
+                if(Router.current === 'home' && (!Router.params.filter || Router.params.filter === 'Untuk Anda')) {
+                    Router.render();
+                    
+                    setTimeout(() => {
+                        const postObj = Store.state.posts.find(p => p.id === newPost.id);
+                        if(postObj) postObj.isNew = false;
+                    }, 3000);
+                }
+            }
+        }, 15000); // Trigger tiap 15 detik biar nggak garing
+    }
+};
+
+/**
+ * ==========================================
+ * MODULE: AUTHENTICATION
+ * ==========================================
+ */
+const Auth = {
+    authenticate() {
+        const name = document.getElementById('auth-name').value;
+        const handleInput = document.getElementById('auth-handle').value;
+        const avatarUrl = document.getElementById('auth-avatar').value;
+
+        if(!handleInput) return UI.showToast("Username wajib diisi bos!");
+        const handle = '@' + handleInput.replace('@', '').toLowerCase().trim();
+        
+        let existingUserId = null;
+        for (const [id, user] of Object.entries(Store.state.users)) {
+            if (user.handle === handle) { existingUserId = id; break; }
+        }
+
+        if (existingUserId) {
+            Store.state.currentUser = existingUserId;
+            UI.showToast(`Halo lagi, ${Store.state.users[existingUserId].name}!`);
+        } else {
+            if(!name) return UI.showToast("Nama lengkap jangan lupa diisi ya.");
+            const newId = 'usr_' + Date.now();
+            Store.state.users[newId] = {
+                id: newId, name: name, handle: handle, avatar: 'bg-yellow-500', avatarUrl: avatarUrl || null, initial: name.charAt(0).toUpperCase(), bio: 'Sedang menjelajah ekosistem Prakarsa.'
+            };
+            Store.state.currentUser = newId;
+            Store.state.following = []; 
+            Store.state.savedPosts = [];
+            
+            Store.state.messages.push({ id: Date.now(), from: 'ahmad', to: newId, text: `Halo ${name}! Selamat datang bro. Cobain fitur Komen dan Topik di beranda ya.`, time: 'Baru saja', read: false });
+            
+            UI.showToast("Akun berhasil dibuat!");
+        }
+        
+        SoundManager.playPop();
+        Store.save();
+        Simulation.start(); // Nyalakan mesin real-time
+        Router.navigate('home');
+    },
+    logout() { Store.state.currentUser = null; Store.save(); Router.navigate('auth'); }
+};
+
+/**
+ * ==========================================
+ * MODULE: ROUTER
+ * ==========================================
+ */
+const Router = {
+    current: 'auth',
+    params: {},
+
+    navigate(view, params = {}) {
+        this.current = view; this.params = params;
+        this.render(); this.updateNavUI();
+        window.scrollTo(0,0);
+    },
+
+    updateNavUI() {
+        const nav = document.getElementById('main-nav');
+        if (['auth', 'editor', 'editProfile', 'ruang', 'chatRoom'].includes(this.current)) {
+            nav.classList.add('hidden');
+        } else {
+            nav.classList.remove('hidden');
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            const active = btn.dataset.view === this.current || (this.current === 'profile' && btn.dataset.view === 'profile');
+            btn.classList.toggle('text-black', active);
+            btn.classList.toggle('text-gray-400', !active);
+        });
+
+        if(Store.state.currentUser) {
+            const unreadNotifs = Store.state.notifs.filter(n => n.uid === Store.state.currentUser && !n.read).length;
+            const badge = document.getElementById('notif-badge');
+            if(badge) badge.classList.toggle('hidden', unreadNotifs === 0);
+
+            const unreadMsgs = Store.state.messages.filter(m => m.to === Store.state.currentUser && !m.read).length;
+            const msgBadge = document.getElementById('msg-badge');
+            if(msgBadge) msgBadge.classList.toggle('hidden', unreadMsgs === 0);
+        }
+    },
+
+    render() {
+        const container = document.getElementById('view-container');
+        container.innerHTML = '';
+        container.classList.remove('view-transition');
+        void container.offsetWidth; 
+        container.classList.add('view-transition');
+
+        if (!Store.state.currentUser && this.current !== 'auth') this.current = 'auth';
+
+        switch(this.current) {
+            case 'auth': container.innerHTML = Views.auth(); break;
+            case 'home': container.innerHTML = Views.home(this.params.filter); break;
+            case 'notif': container.innerHTML = Views.notif(); break;
+            case 'messages': container.innerHTML = Views.messages(); break;
+            case 'chatRoom': container.innerHTML = Views.chatRoom(this.params.targetId); break;
+            case 'profile': container.innerHTML = Views.profile(this.params.uid, this.params.tab || 'posts', this.params.subtab || 'publik'); break;
+            case 'editProfile': container.innerHTML = Views.editProfile(); break;
+            case 'ruang': container.innerHTML = Views.ruang(this.params.pid); break;
+            case 'editor': container.innerHTML = Views.editor(); break;
+            default: container.innerHTML = Views.home();
+        }
+        lucide.createIcons();
+    }
+};
+
+/**
+ * ==========================================
+ * MODULE: COMPONENTS
+ * ==========================================
+ */
+const Components = {
+    header(title, showLogout = false) {
+        return `
+            <header class="p-6 flex justify-between items-center sticky top-0 bg-white/90 nav-blur z-40 border-b border-gray-100">
+                <h1 class="text-2xl font-800 tracking-tighter text-black">${title}${title === 'Prakarsa' ? '<span class="text-yellow-400">.</span>' : ''}</h1>
+                <div class="flex gap-3">
+                    ${showLogout ? `<button onclick="Auth.logout()" class="p-2 bg-red-50 text-red-500 rounded-full btn-active hover:bg-red-100 transition-colors"><i data-lucide="log-out" size="20"></i></button>` : ''}
+                    <button class="p-2 bg-gray-100 rounded-full text-gray-600 hover:bg-gray-200 transition-colors"><i data-lucide="search" size="20"></i></button>
+                </div>
+            </header>
+        `;
+    },
+
+    avatar(user, sizeClass = "w-10 h-10 text-sm") {
+        if (user.avatarUrl) {
+            return `<img src="${user.avatarUrl}" class="${sizeClass} rounded-full object-cover shadow-sm border border-gray-100">`;
+        }
+        return `<div class="${sizeClass} rounded-full ${user.avatar} flex items-center justify-center text-white font-bold shadow-sm">${user.initial}</div>`;
+    },
+
+    parseEmbeds(text) {
+        let embedHtml = '';
+        
+        const ytMatch = text.match(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+        if (ytMatch && ytMatch[1]) {
+            embedHtml += `<div class="mt-4 rounded-2xl overflow-hidden shadow-md border border-gray-100"><iframe class="w-full aspect-video" src="https://www.youtube.com/embed/${ytMatch[1]}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
+            text = text.replace(ytMatch[0], `<a href="${ytMatch[0]}" target="_blank" class="text-blue-500 hover:underline break-all text-xs">${ytMatch[0]}</a>`);
+        }
+
+        const spotMatch = text.match(/(?:https?:\/\/)?(?:open\.spotify\.com\/)(track|episode|playlist|album)\/([a-zA-Z0-9]+)/);
+        if (spotMatch) {
+            embedHtml += `<div class="mt-4"><iframe class="w-full h-[152px] rounded-2xl shadow-md border border-gray-100" src="https://open.spotify.com/embed/${spotMatch[1]}/${spotMatch[2]}" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe></div>`;
+            text = text.replace(spotMatch[0], `<a href="${spotMatch[0]}" target="_blank" class="text-green-600 hover:underline break-all text-xs">${spotMatch[0]}</a>`);
+        }
+
+        return { parsedText: text, embedHtml };
+    },
+
+    postCard(post) {
+        const user = Store.state.users[post.uid];
+        const proj = post.projectId ? Store.state.projects[post.projectId] : null;
+        const isSaved = Store.state.savedPosts && Store.state.savedPosts.includes(post.id);
+        const isPrivate = post.visibility === 'private';
+        const highlightClass = post.isNew ? 'new-post-highlight' : '';
+
+        const { parsedText, embedHtml } = this.parseEmbeds(post.content);
+
+        return `
+            <div class="bg-white rounded-[28px] p-5 bento-card custom-shadow mb-4 mx-6 relative overflow-hidden ${highlightClass}">
+                ${isPrivate ? '<div class="absolute top-0 right-0 bg-yellow-100 text-yellow-700 px-3 py-1 rounded-bl-2xl text-[10px] font-bold uppercase tracking-widest flex items-center gap-1"><i data-lucide="lock" size="12"></i> Privat</div>' : ''}
+                
+                <div class="flex gap-3 mb-4 cursor-pointer mt-1" onclick="Router.navigate('profile', {uid: '${user.id}', tab: 'posts'})">
+                    ${this.avatar(user, "w-11 h-11")}
+                    <div class="flex-1">
+                        <h4 class="font-bold text-sm text-black flex items-center gap-1">${user.name} ${user.verified ? '<i data-lucide="badge-check" class="w-3.5 h-3.5 text-blue-500"></i>' : ''}</h4>
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">${post.time}</p>
+                    </div>
+                    <button class="text-gray-400 hover:text-black transition-colors"><i data-lucide="more-horizontal" size="20"></i></button>
+                </div>
+                
+                <p class="text-gray-800 text-[14px] leading-relaxed mb-3 whitespace-pre-wrap">${parsedText}</p>
+                
+                ${post.img ? `
+                    <div onclick="UI.showImage(this.dataset.img, this.dataset.text)" data-img="${post.img}" data-text="${post.content.replace(/"/g, '&quot;')}" class="w-full aspect-video bg-gray-100 rounded-[20px] mt-3 overflow-hidden cursor-zoom-in relative group border border-gray-100 shadow-sm">
+                        <img src="${post.img}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                    </div>
+                ` : ''}
+
+                ${embedHtml}
+                
+                ${proj && !isPrivate ? `
+                <div onclick="Router.navigate('ruang', {pid: ${post.projectId}})" class="bg-gray-50 rounded-2xl p-4 border border-gray-100 mt-4 cursor-pointer btn-active hover:border-yellow-400 transition-colors">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2 ${proj.category === 'Kursus' ? 'text-emerald-600' : (proj.category === 'Survei' ? 'text-purple-600' : 'text-yellow-600')}">
+                            <i data-lucide="${proj.icon}" size="14"></i>
+                            <span class="text-[10px] font-bold uppercase tracking-widest">${proj.category}</span>
+                        </div>
+                        ${proj.gated ? '<i data-lucide="lock" size="12" class="text-gray-400"></i>' : '<i data-lucide="unlock" size="12" class="text-gray-400"></i>'}
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <h5 class="font-bold text-sm text-black">${proj.title}</h5>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400"></i>
+                    </div>
+                </div>
+                ` : ''}
+
+                <div class="flex justify-between items-center pt-4 mt-4 border-t border-gray-50">
+                    <div class="flex gap-6">
+                        <button onclick="Actions.toggleLike(${post.id})" class="flex items-center gap-1.5 text-xs font-bold btn-active ${post.isLiked ? 'text-red-500' : 'text-gray-400 hover:text-red-500'} transition-colors">
+                            <i data-lucide="heart" size="18" ${post.isLiked ? 'fill="currentColor"' : ''}></i> ${post.likes}
+                        </button>
+                        <button onclick="UI.openComments(${post.id})" class="flex items-center gap-1.5 text-gray-400 hover:text-blue-500 text-xs font-bold transition-colors btn-active">
+                            <i data-lucide="message-square" size="18"></i> ${post.comments.length}
+                        </button>
+                    </div>
+                    <div class="flex gap-4">
+                        <button onclick="Actions.toggleSave(${post.id})" class="${isSaved ? 'text-yellow-500' : 'text-gray-400 hover:text-yellow-500'} transition-colors btn-active"><i data-lucide="bookmark" size="18" ${isSaved ? 'fill="currentColor"' : ''}></i></button>
+                        <button class="text-gray-400 hover:text-black transition-colors btn-active"><i data-lucide="share-2" size="18"></i></button>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    collectionCard(post) {
+        const user = Store.state.users[post.uid];
+        const isPrivate = post.visibility === 'private';
+        
+        let visualArea = '';
+        if(post.img) {
+            visualArea = `<div class="w-full h-24 bg-gray-100 rounded-xl mb-3 overflow-hidden"><img src="${post.img}" class="w-full h-full object-cover"></div>`;
+        } else if (post.content.includes('youtube.com') || post.content.includes('youtu.be')) {
+            visualArea = `<div class="w-full h-20 bg-red-50 rounded-xl mb-3 flex flex-col items-center justify-center text-red-500"><i data-lucide="youtube" size="24"></i><span class="text-[10px] font-bold mt-1">Video</span></div>`;
+        } else if (post.content.includes('spotify.com')) {
+            visualArea = `<div class="w-full h-20 bg-green-50 rounded-xl mb-3 flex flex-col items-center justify-center text-green-500"><i data-lucide="music" size="24"></i><span class="text-[10px] font-bold mt-1">Audio</span></div>`;
+        }
+
+        return `
+            <div class="bg-white rounded-[20px] p-4 custom-shadow border border-gray-100 flex flex-col h-full relative group hover:border-yellow-400 transition-colors cursor-pointer" onclick="UI.showToast('Buka detail koleksi...')">
+                ${isPrivate ? '<div class="absolute top-3 right-3 text-yellow-500"><i data-lucide="lock" size="14"></i></div>' : ''}
+                <div class="flex items-center gap-2 mb-3">
+                    ${this.avatar(user, "w-6 h-6 text-[10px]")}
+                    <span class="text-[10px] font-bold text-gray-500 truncate">${user.handle}</span>
+                </div>
+                ${visualArea}
+                <p class="text-[13px] font-medium text-black line-clamp-3 leading-snug flex-1">${post.content}</p>
+                <div class="flex items-center justify-between mt-3 pt-3 border-t border-gray-50 text-gray-400">
+                    <span class="text-[10px] font-bold uppercase tracking-widest">${post.time}</span>
+                    <button onclick="event.stopPropagation(); Actions.toggleSave(${post.id})" class="text-yellow-500 hover:text-gray-400"><i data-lucide="bookmark-minus" size="16"></i></button>
+                </div>
+            </div>
+        `;
+    }
+};
+
+/**
+ * ==========================================
+ * MODULE: VIEWS
+ * ==========================================
+ */
+const Views = {
+    auth() {
+        // Dikembalikan ke gaya Putih/Kuning (Clean & Premium) sesuai request
+        return `
+            <div class="flex-1 flex flex-col bg-white p-8 relative overflow-hidden justify-center min-h-screen">
+                <div class="absolute -top-32 -right-32 w-96 h-96 bg-yellow-400 rounded-full blur-[120px] opacity-20 pointer-events-none"></div>
+                <div class="w-16 h-16 bg-yellow-400 rounded-[20px] text-black flex items-center justify-center font-black italic text-3xl mb-8 custom-shadow shadow-yellow-200">P</div>
+                <h1 class="text-4xl font-800 tracking-tighter mb-2 text-black">Prakarsa<span class="text-yellow-400">.</span></h1>
+                <p class="text-gray-500 text-sm mb-10 leading-relaxed">Platform Proof-of-Work santai untuk membangun portofolio, diskusi, dan menyimpan koleksi catatanmu.</p>
+                
+                <div class="space-y-4 relative z-10">
+                    <div class="bg-gray-50 border border-gray-200 rounded-2xl p-1 flex items-center focus-within:border-yellow-400 focus-within:bg-white transition-all shadow-sm">
+                        <div class="p-3 text-gray-400"><i data-lucide="at-sign" size="20"></i></div>
+                        <input id="auth-handle" type="text" placeholder="Username (Wajib)" class="bg-transparent border-none flex-1 text-black focus:ring-0 placeholder-gray-400 font-semibold lowercase outline-none text-sm h-10">
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded-2xl p-1 flex items-center focus-within:border-yellow-400 focus-within:bg-white transition-all shadow-sm">
+                        <div class="p-3 text-gray-400"><i data-lucide="user" size="20"></i></div>
+                        <input id="auth-name" type="text" placeholder="Nama Lengkap (Akun baru)" class="bg-transparent border-none flex-1 text-black focus:ring-0 placeholder-gray-400 font-semibold outline-none text-sm h-10">
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded-2xl p-1 flex items-center focus-within:border-yellow-400 focus-within:bg-white transition-all shadow-sm">
+                        <div class="p-3 text-gray-400"><i data-lucide="image" size="20"></i></div>
+                        <input id="auth-avatar" type="text" placeholder="URL Foto Profil (Opsional)" class="bg-transparent border-none flex-1 text-black focus:ring-0 placeholder-gray-400 font-semibold outline-none text-sm h-10">
+                    </div>
+                    <button onclick="Auth.authenticate()" class="w-full bg-[#FFD43B] text-black font-bold text-sm py-4 rounded-2xl btn-active mt-6 shadow-xl shadow-yellow-300/40">
+                        Masuk / Daftar
+                    </button>
+                </div>
+            </div>
+        `;
+    },
+
+    home(currentFilter = 'Untuk Anda') {
+        const categories = ['Untuk Anda', 'Sastra', 'Politik', 'Sosial', 'Teknologi'];
+        
+        let filteredPosts = Store.state.posts.filter(p => p.visibility !== 'private');
+        
+        if (currentFilter !== 'Untuk Anda') {
+            filteredPosts = filteredPosts.filter(p => {
+                const proj = p.projectId ? Store.state.projects[p.projectId] : null;
+                if (proj && proj.type === currentFilter) return true;
+                return p.content.toLowerCase().includes(currentFilter.toLowerCase());
+            });
+        }
+
+        const pillsHtml = categories.map(cat => `
+            <button onclick="Router.navigate('home', {filter: '${cat}'})" class="px-5 py-2.5 ${currentFilter === cat ? 'bg-black text-white shadow-md' : 'bg-white border border-gray-200 text-gray-600'} rounded-full text-[11px] font-bold uppercase tracking-widest shrink-0 transition-all btn-active">${cat}</button>
+        `).join('');
+
+        const postsHtml = filteredPosts.length ? filteredPosts.map(p => Components.postCard(p)).join('') : '<p class="p-10 text-center text-gray-400 font-bold text-sm">Belum ada aktivitas publik di topik ini.</p>';
+
+        return `
+            ${Components.header('Prakarsa')}
+            
+            <!-- Implementasi Top Topik yang Ideal di Mata -->
+            <div class="px-6 py-3 bg-white border-b border-gray-50 shadow-sm relative z-10">
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest shrink-0 mr-1"><i data-lucide="flame" size="14" class="inline text-orange-500 mb-0.5"></i> Tren:</span>
+                    <button class="bg-gray-50 border border-gray-100 hover:border-yellow-400 px-3 py-1.5 rounded-lg shrink-0 flex items-center gap-1.5 transition-colors"><span class="text-xs font-bold text-black">#SastraDigital</span></button>
+                    <button class="bg-gray-50 border border-gray-100 hover:border-yellow-400 px-3 py-1.5 rounded-lg shrink-0 flex items-center gap-1.5 transition-colors"><span class="text-xs font-bold text-black">#UIUXDesign</span></button>
+                    <button class="bg-gray-50 border border-gray-100 hover:border-yellow-400 px-3 py-1.5 rounded-lg shrink-0 flex items-center gap-1.5 transition-colors"><span class="text-xs font-bold text-black">#Pemilu2029</span></button>
+                    <button class="bg-gray-50 border border-gray-100 hover:border-yellow-400 px-3 py-1.5 rounded-lg shrink-0 flex items-center gap-1.5 transition-colors"><span class="text-xs font-bold text-black">#Produktivitas</span></button>
+                </div>
+            </div>
+
+            <!-- Filter Kategori Utama -->
+            <div class="px-6 py-4 overflow-x-auto flex gap-2 no-scrollbar border-b border-gray-100 bg-gray-50/50">
+                ${pillsHtml}
+            </div>
+
+            <div class="flex flex-col bg-gray-50/30 pt-4 min-h-screen">${postsHtml}</div>
+        `;
+    },
+
+    messages() {
+        const me = Store.state.currentUser;
+        const chats = {};
+        Store.state.messages.forEach(m => {
+            const partner = m.from === me ? m.to : m.from;
+            if(!chats[partner] || chats[partner].id < m.id) chats[partner] = m; 
+        });
+
+        const chatListHtml = Object.keys(chats).map(partnerId => {
+            const partner = Store.state.users[partnerId];
+            const lastMsg = chats[partnerId];
+            const isUnread = lastMsg.to === me && !lastMsg.read;
+            
+            return `
+                <div onclick="Router.navigate('chatRoom', {targetId: '${partnerId}'})" class="px-6 py-4 border-b border-gray-50 bg-white flex gap-4 items-center cursor-pointer btn-active hover:bg-gray-50 transition-colors">
+                    ${Components.avatar(partner, "w-14 h-14")}
+                    <div class="flex-1">
+                        <div class="flex justify-between items-center mb-1">
+                            <h4 class="font-bold text-sm text-black flex items-center gap-1">${partner.name} ${partner.verified ? '<i data-lucide="badge-check" size="12" class="text-blue-500"></i>' : ''}</h4>
+                            <span class="text-[10px] font-bold ${isUnread ? 'text-blue-500' : 'text-gray-400'}">${lastMsg.time}</span>
+                        </div>
+                        <p class="text-[13px] ${isUnread ? 'text-black font-bold' : 'text-gray-500'} truncate w-48 leading-snug">${lastMsg.from === me ? 'Anda: ' : ''}${lastMsg.text}</p>
+                    </div>
+                    ${isUnread ? '<div class="w-2.5 h-2.5 bg-blue-500 rounded-full shadow-sm shadow-blue-200"></div>' : ''}
+                </div>
+            `;
+        }).join('');
+
+        return `
+            ${Components.header('Pesan')}
+            <div class="flex-1 bg-white">
+                ${Object.keys(chats).length ? chatListHtml : '<div class="p-10 text-center text-gray-400 flex flex-col items-center mt-10"><i data-lucide="message-square" size="48" class="mb-4 opacity-20"></i><p class="font-bold text-sm">Belum ada obrolan</p></div>'}
+            </div>
+        `;
+    },
+
+    chatRoom(targetId) {
+        const partner = Store.state.users[targetId];
+        const me = Store.state.currentUser;
+        
+        Store.state.messages.forEach(m => { if(m.from === targetId && m.to === me) m.read = true; });
+        Store.save();
+
+        const history = Store.state.messages.filter(m => (m.from === me && m.to === targetId) || (m.from === targetId && m.to === me));
+        
+        const historyHtml = history.map(m => {
+            const isMe = m.from === me;
+            return `
+                <div class="flex ${isMe ? 'justify-end' : 'justify-start'} mb-4 animate-[fadeIn_0.3s_ease-out]">
+                    <div class="max-w-[75%] ${isMe ? 'bg-black text-white rounded-t-2xl rounded-bl-2xl shadow-md shadow-black/10' : 'bg-white border border-gray-100 text-black rounded-t-2xl rounded-br-2xl shadow-sm'} p-4">
+                        <p class="text-[14px] leading-relaxed whitespace-pre-wrap">${m.text}</p>
+                        <p class="text-[9px] ${isMe ? 'text-gray-400' : 'text-gray-400'} mt-2 text-right font-bold uppercase tracking-widest">${m.time}</p>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        return `
+            <header class="p-4 px-6 flex items-center gap-4 sticky top-0 bg-white/90 nav-blur z-40 border-b border-gray-100">
+                <button onclick="Router.navigate('messages')" class="p-2 bg-gray-50 rounded-full btn-active hover:bg-gray-100 transition-colors"><i data-lucide="arrow-left" size="20"></i></button>
+                <div class="flex items-center gap-3 flex-1 cursor-pointer" onclick="Router.navigate('profile', {uid: '${partner.id}'})">
+                    ${Components.avatar(partner, "w-10 h-10")}
+                    <div>
+                        <h2 class="font-800 text-sm text-black leading-tight flex items-center gap-1">${partner.name} ${partner.verified ? '<i data-lucide="badge-check" size="12" class="text-blue-500"></i>' : ''}</h2>
+                        <span class="text-[10px] text-emerald-500 font-bold flex items-center gap-1"><div class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></div> Online</span>
+                    </div>
+                </div>
+            </header>
+            
+            <div class="p-6 pb-24 flex-1 bg-gray-50/50 flex flex-col justify-end min-h-[calc(100vh-140px)]">
+                ${historyHtml}
+            </div>
+
+            <div class="fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-white border-t border-gray-100 p-4 px-6 flex gap-3 z-50">
+                <input type="text" id="chat-input" placeholder="Tulis pesan santai..." class="flex-1 bg-gray-50 border border-gray-200 rounded-full px-5 text-sm focus:border-yellow-400 outline-none transition-colors" autocomplete="off">
+                <button onclick="Actions.sendMessage('${targetId}')" class="w-12 h-12 shrink-0 bg-yellow-400 text-black rounded-full flex items-center justify-center btn-active shadow-md hover:shadow-lg transition-all"><i data-lucide="send" size="18" class="ml-1"></i></button>
+            </div>
+        `;
+    },
+
+    ruang(pid) {
+        const proj = Store.state.projects[pid];
+        const owner = Store.state.users[proj.uid];
+        
+        const isFollowing = Store.state.following && Store.state.following.includes(proj.uid);
+        const isOwner = Store.state.currentUser === proj.uid;
+        const canAccess = !proj.gated || isFollowing || isOwner;
+
+        let unlockedUI = '';
+        if (proj.category === 'Kursus' || proj.category === 'Tutorial') {
+            unlockedUI = `
+                <div class="space-y-4">
+                    <p class="font-bold text-[10px] text-gray-400 uppercase tracking-widest px-2 mb-4">Materi Kursus</p>
+                    <div onclick="UI.showToast('Materi dibuka')" class="bg-white border border-gray-100 rounded-3xl p-5 flex items-center gap-4 custom-shadow cursor-pointer hover:border-emerald-400 transition-colors">
+                        <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center"><i data-lucide="play-circle"></i></div>
+                        <div class="flex-1">
+                            <h5 class="font-bold text-sm text-black">1. Intro & Basic Setup</h5>
+                            <p class="text-xs text-gray-500 mt-1">Video • 12 Menit</p>
+                        </div>
+                        <i data-lucide="check-circle" class="text-emerald-500 w-5 h-5"></i>
+                    </div>
+                    <div onclick="UI.showToast('Materi dibuka')" class="bg-white border border-gray-100 rounded-3xl p-5 flex items-center gap-4 custom-shadow cursor-pointer hover:border-emerald-400 transition-colors">
+                        <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center"><i data-lucide="file-text"></i></div>
+                        <div class="flex-1">
+                            <h5 class="font-bold text-sm text-black">2. Hands-on Praktik</h5>
+                            <p class="text-xs text-gray-500 mt-1">Modul Baca • 5 Menit</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else if (proj.category === 'Survei' || proj.category === 'Polling') {
+            unlockedUI = `
+                <div class="space-y-4">
+                    <p class="font-bold text-[10px] text-gray-400 uppercase tracking-widest px-2 mb-4">Pertanyaan 1/3</p>
+                    <div class="bg-white border border-gray-100 rounded-3xl p-6 custom-shadow">
+                        <h5 class="font-bold text-lg text-black mb-6 leading-relaxed">Platform mana yang sering kamu pakai buat ngikutin isu terkini?</h5>
+                        <div class="space-y-3">
+                            <button onclick="UI.showToast('Jawaban tersimpan!'); this.classList.add('border-yellow-400', 'bg-yellow-50')" class="w-full p-4 border border-gray-200 rounded-2xl text-left text-sm font-bold text-gray-700 hover:bg-yellow-50 hover:border-yellow-400 transition-colors flex justify-between items-center group btn-active">
+                                Twitter / X <i data-lucide="circle" class="text-gray-300 group-hover:text-yellow-500 w-5 h-5"></i>
+                            </button>
+                            <button onclick="UI.showToast('Jawaban tersimpan!'); this.classList.add('border-yellow-400', 'bg-yellow-50')" class="w-full p-4 border border-gray-200 rounded-2xl text-left text-sm font-bold text-gray-700 hover:bg-yellow-50 hover:border-yellow-400 transition-colors flex justify-between items-center group btn-active">
+                                TikTok / IG Reels <i data-lucide="circle" class="text-gray-300 group-hover:text-yellow-500 w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            unlockedUI = `
+                <div class="space-y-4">
+                    <p class="font-bold text-[10px] text-gray-400 uppercase tracking-widest px-2 mb-4">Obrolan Santai</p>
+                    <div class="bg-gray-50 rounded-3xl p-5 flex gap-4 border border-gray-100">
+                        ${Components.avatar(Store.state.users['ahmad'], "w-10 h-10 shrink-0")}
+                        <div>
+                            <h5 class="font-bold text-xs text-black mb-1">Ahmad Tech</h5>
+                            <p class="text-[13px] text-gray-700 leading-relaxed">Menarik! Tapi secara teknis agak susah kalau diadopsi mendadak.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-white/90 nav-blur border-t border-gray-100 p-4 px-6 flex gap-3 z-50">
+                    <input type="text" placeholder="Ikut nimbrung..." class="flex-1 bg-white border border-gray-200 shadow-inner rounded-full px-5 text-sm focus:border-yellow-400 outline-none">
+                    <button class="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center btn-active"><i data-lucide="send" size="18"></i></button>
+                </div>
+            `;
+        }
+
+        let iconColorClass = 'bg-yellow-100 text-yellow-600';
+        if (proj.category === 'Kursus') iconColorClass = 'bg-emerald-100 text-emerald-600';
+        if (proj.category === 'Survei' || proj.category === 'Polling') iconColorClass = 'bg-purple-100 text-purple-600';
+
+        return `
+            <header class="p-6 flex justify-between items-center sticky top-0 bg-white/90 nav-blur z-40 border-b border-gray-100">
+                <button onclick="Router.navigate('home')" class="p-2 bg-gray-50 rounded-full btn-active hover:bg-gray-100 transition-colors"><i data-lucide="arrow-left" size="20"></i></button>
+                <h2 class="font-800 text-sm text-black uppercase tracking-widest">Ruang ${proj.category}</h2>
+                <div class="w-9"></div>
+            </header>
+            
+            <div class="p-6 pb-32">
+                <div class="bg-white rounded-3xl p-6 bento-card custom-shadow mb-8 text-center">
+                    <div class="w-14 h-14 ${iconColorClass} rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="${proj.icon}" size="28"></i>
+                    </div>
+                    <h3 class="font-800 text-2xl text-black mb-4 leading-tight">${proj.title}</h3>
+                    <div class="flex items-center justify-center gap-2 text-sm text-gray-500 cursor-pointer" onclick="Router.navigate('profile', {uid: '${owner.id}'})">
+                        ${Components.avatar(owner, "w-6 h-6 text-[10px]")}
+                        Dibuat oleh <span class="font-bold text-black">${owner.name}</span>
+                    </div>
+                </div>
+
+                ${canAccess ? unlockedUI : `
+                    <div class="bg-gray-50 border-2 border-dashed border-gray-200 rounded-3xl p-8 text-center mt-8">
+                        <i data-lucide="lock" size="32" class="text-gray-300 mx-auto mb-4"></i>
+                        <h4 class="font-bold text-black mb-2">Gembok Eksklusif</h4>
+                        <p class="text-sm text-gray-500 mb-6 leading-relaxed">Ruang ini diprivate oleh kreatornya. Wajib <em>follow</em> <span class="font-bold">${owner.name}</span> dulu buat bisa masuk.</p>
+                        <button onclick="Actions.toggleFollow('${owner.id}')" class="bg-yellow-400 text-black font-bold py-3 px-8 rounded-full btn-active shadow-lg shadow-yellow-200 text-sm">
+                            Follow ${owner.name.split(' ')[0]}
+                        </button>
+                    </div>
+                `}
+            </div>
+        `;
+    },
+
+    notif() {
+        Store.state.notifs.forEach(n => { if(n.uid === Store.state.currentUser) n.read = true; });
+        Store.save();
+        const myNotifs = Store.state.notifs.filter(n => n.uid === Store.state.currentUser);
+        
+        const html = myNotifs.map(n => {
+            const fromUser = Store.state.users[n.from];
+            let icon = 'bell';
+            let color = 'text-gray-500';
+            
+            if (n.type === 'like') { icon = 'heart'; color = 'text-red-500'; }
+            if (n.type === 'comment') { icon = 'message-circle'; color = 'text-blue-500'; }
+            if (n.type === 'follow') { icon = 'user-plus'; color = 'text-emerald-500'; }
+
+            return `
+                <div class="px-6 py-4 border-b border-gray-50 bg-white flex gap-4 items-center hover:bg-gray-50 transition-colors">
+                    ${Components.avatar(fromUser, "w-11 h-11 shrink-0")}
+                    <div class="flex-1">
+                        <p class="text-[13px] text-gray-800 leading-relaxed"><span class="font-800 text-black">${fromUser.name}</span> ${n.text}</p>
+                        <p class="text-[10px] text-gray-400 font-bold uppercase mt-1 tracking-widest">${n.time}</p>
+                    </div>
+                    <i data-lucide="${icon}" size="18" class="${color}" ${n.type === 'like' ? 'fill="currentColor"' : ''}></i>
+                </div>
+            `;
+        }).join('');
+
+        return `${Components.header('Notifikasi')} <div class="flex-1 bg-white">${myNotifs.length ? html : '<div class="p-10 text-center text-gray-400 flex flex-col items-center mt-20"><i data-lucide="bell-off" size="48" class="mb-4 opacity-20"></i><p class="font-bold text-sm">Sepi nih, belum ada notif</p></div>'}</div>`;
+    },
+
+    editProfile() {
+        const user = Store.state.users[Store.state.currentUser];
+        return `
+            <div class="flex flex-col min-h-screen bg-white">
+                <header class="p-6 flex justify-between items-center border-b border-gray-50">
+                    <button onclick="Router.navigate('profile', {uid: Store.state.currentUser})" class="text-gray-400 font-bold text-[13px] btn-active">Batal</button>
+                    <h1 class="font-900">Edit Profil</h1>
+                    <button onclick="Actions.saveProfile()" class="text-blue-500 font-bold text-[13px] btn-active">Simpan</button>
+                </header>
+                <div class="p-6 space-y-6">
+                    <div class="flex justify-center mb-6">
+                        ${Components.avatar(user, "w-28 h-28 text-4xl")}
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-900 uppercase tracking-widest text-gray-400 ml-2">URL Foto Profil</label>
+                        <input id="edit-avatarUrl" type="text" value="${user.avatarUrl || ''}" placeholder="https://..." class="w-full mt-2 bg-gray-50 border border-gray-100 p-4 rounded-[20px] font-medium outline-none focus:border-yellow-400 transition-colors text-sm">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-900 uppercase tracking-widest text-gray-400 ml-2">Nama Lengkap</label>
+                        <input id="edit-name" type="text" value="${user.name}" class="w-full mt-2 bg-gray-50 border border-gray-100 p-4 rounded-[20px] font-bold outline-none focus:border-yellow-400 transition-colors">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-900 uppercase tracking-widest text-gray-400 ml-2">Bio Singkat</label>
+                        <textarea id="edit-bio" class="w-full mt-2 bg-gray-50 border border-gray-100 p-4 rounded-[20px] font-medium outline-none h-32 resize-none focus:border-yellow-400 transition-colors text-sm">${user.bio}</textarea>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    profile(uid, activeTab, subtab) {
+        const user = Store.state.users[uid];
+        const isMe = uid === Store.state.currentUser;
+        
+        if(!Store.state.following) Store.state.following = [];
+        const isFollowing = Store.state.following.includes(uid);
+
+        let tabContent = '';
+        if(activeTab === 'posts') {
+            if(isMe) {
+                const toggleUI = `
+                    <div class="px-6 pt-4 pb-2">
+                        <div class="bg-gray-100 p-1 rounded-xl flex">
+                            <button onclick="Router.navigate('profile', {uid: '${uid}', tab: 'posts', subtab: 'publik'})" class="flex-1 py-2 text-xs font-bold rounded-lg transition-colors ${subtab === 'publik' ? 'bg-white shadow-sm text-black' : 'text-gray-500'}">🌐 Publik</button>
+                            <button onclick="Router.navigate('profile', {uid: '${uid}', tab: 'posts', subtab: 'pribadi'})" class="flex-1 py-2 text-xs font-bold rounded-lg transition-colors ${subtab === 'pribadi' ? 'bg-white shadow-sm text-black' : 'text-gray-500'}">🔒 Pribadi</button>
+                        </div>
+                    </div>
+                `;
+
+                if(subtab === 'publik') {
+                    const userPosts = Store.state.posts.filter(p => p.uid === uid && p.visibility !== 'private').map(p => Components.postCard(p)).join('');
+                    tabContent = toggleUI + (userPosts.length ? `<div class="pt-2">${userPosts}</div>` : '<p class="p-10 text-center text-gray-400 font-bold text-sm">Belum ada aktivitas publik.</p>');
+                } else {
+                    const toolsUI = `
+                        <div class="px-6 pt-2 pb-6 grid grid-cols-3 gap-3">
+                            <button onclick="Router.navigate('editor')" class="bg-white border border-gray-200 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 custom-shadow btn-active">
+                                <div class="w-10 h-10 bg-yellow-100 text-yellow-600 rounded-full flex items-center justify-center"><i data-lucide="edit-3" size="18"></i></div>
+                                <span class="text-[10px] font-bold text-gray-600">Catatan</span>
+                            </button>
+                            <button onclick="Router.navigate('editor')" class="bg-white border border-gray-200 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 custom-shadow btn-active">
+                                <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center"><i data-lucide="link" size="18"></i></div>
+                                <span class="text-[10px] font-bold text-gray-600">Simpan Link</span>
+                            </button>
+                            <button onclick="UI.showToast('Fitur To-Do segera rilis!')" class="bg-white border border-gray-200 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 custom-shadow btn-active">
+                                <div class="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center"><i data-lucide="check-square" size="18"></i></div>
+                                <span class="text-[10px] font-bold text-gray-600">To-Do</span>
+                            </button>
+                        </div>
+                    `;
+                    const privatePosts = Store.state.posts.filter(p => p.uid === uid && p.visibility === 'private').map(p => Components.postCard(p)).join('');
+                    tabContent = toggleUI + toolsUI + `<h4 class="px-6 font-bold text-[10px] uppercase tracking-widest text-gray-400 mb-2">Riwayat Catatan</h4>` + (privatePosts.length ? privatePosts : '<p class="p-10 text-center text-gray-400 font-bold text-sm">Belum ada catatan pribadi.</p>');
+                }
+            } else {
+                const userPosts = Store.state.posts.filter(p => p.uid === uid && p.visibility !== 'private').map(p => Components.postCard(p)).join('');
+                tabContent = userPosts.length ? `<div class="pt-4">${userPosts}</div>` : '<p class="p-10 text-center text-gray-400 font-bold text-sm">Belum ada aktivitas.</p>';
+            }
+        } else if (activeTab === 'radar') {
+            tabContent = this.radarContent(user, isMe);
+        } else if (activeTab === 'saved') {
+            if(isMe) {
+                const savedArr = Store.state.savedPosts || [];
+                const koleksiPosts = Store.state.posts.filter(p => savedArr.includes(p.id) || (p.uid === uid && p.visibility === 'private'));
+                const savedHtml = koleksiPosts.map(p => Components.collectionCard(p)).join('');
+                tabContent = savedHtml.length ? `<div class="p-6 grid grid-cols-2 gap-4">${savedHtml}</div>` : `
+                    <div class="flex flex-col items-center justify-center p-12 text-center text-gray-400">
+                        <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4"><i data-lucide="bookmark" size="24" class="text-gray-400"></i></div>
+                        <p class="font-bold text-sm text-black mb-1">Koleksi Kosong</p>
+                        <p class="text-xs">Klik icon bookmark di postingan orang buat nyimpen ke sini.</p>
+                    </div>`;
+            } else {
+                tabContent = '<div class="p-20 text-center flex flex-col items-center text-gray-400"><i data-lucide="lock" size="32" class="mb-4"></i><p class="font-bold text-sm">Area Privat</p></div>';
+            }
+        }
+
+        return `
+            ${Components.header('Profil', isMe)}
+            <div class="p-6 flex flex-col items-center border-b border-gray-100 bg-white">
+                ${Components.avatar(user, "w-28 h-28 text-3xl custom-shadow border-4 border-white")}
+                <h3 class="text-2xl font-800 text-black mt-4">${user.name}</h3>
+                <p class="text-gray-400 text-xs font-bold tracking-widest uppercase mt-1">${user.handle}</p>
+                <p class="text-center text-gray-600 text-sm mt-4 px-4 leading-relaxed">${user.bio}</p>
+                
+                ${isMe ? `
+                <div class="flex gap-2 mt-6 w-full">
+                    <button onclick="Router.navigate('editProfile')" class="flex-1 py-3.5 bg-black text-white rounded-[20px] font-bold text-[13px] btn-active shadow-lg shadow-black/10">Edit Profil</button>
+                    <button class="w-12 h-12 bg-gray-50 rounded-[20px] flex items-center justify-center text-gray-600 btn-active hover:bg-gray-100"><i data-lucide="share" size="20"></i></button>
+                </div>
+                ` : `
+                <div class="w-full mt-6 flex gap-2">
+                    <button onclick="Actions.toggleFollow('${user.id}')" class="flex-1 py-3.5 ${isFollowing ? 'bg-gray-100 text-black border border-gray-200' : 'bg-yellow-400 text-black shadow-lg shadow-yellow-200'} rounded-[20px] font-bold text-[13px] btn-active transition-colors">
+                        ${isFollowing ? 'Mengikuti' : 'Follow ' + user.name.split(' ')[0]}
+                    </button>
+                    <button onclick="Router.navigate('chatRoom', {targetId: '${user.id}'})" class="w-12 h-12 bg-gray-50 text-black rounded-[20px] flex items-center justify-center btn-active hover:bg-gray-100 border border-gray-200">
+                        <i data-lucide="message-square" size="20"></i>
+                    </button>
+                </div>
+                `}
+            </div>
+
+            <!-- Profile Tabs -->
+            <div class="flex border-b border-gray-100 bg-white sticky top-[80px] z-30 px-2">
+                <button onclick="Router.navigate('profile', {uid: '${uid}', tab: 'posts'})" class="flex-1 py-4 text-[11px] font-bold uppercase tracking-widest transition-colors border-b-2 ${activeTab === 'posts' ? 'border-black text-black' : 'border-transparent text-gray-400'}">Aktivitas</button>
+                <button onclick="Router.navigate('profile', {uid: '${uid}', tab: 'radar'})" class="flex-1 py-4 text-[11px] font-bold uppercase tracking-widest transition-colors border-b-2 ${activeTab === 'radar' ? 'border-black text-black' : 'border-transparent text-gray-400'}">Radar</button>
+                ${isMe ? `<button onclick="Router.navigate('profile', {uid: '${uid}', tab: 'saved'})" class="flex-1 py-4 text-[11px] font-bold uppercase tracking-widest transition-colors border-b-2 ${activeTab === 'saved' ? 'border-black text-black' : 'border-transparent text-gray-400'}">Koleksi</button>` : ''}
+            </div>
+
+            <div class="bg-gray-50/50 tab-content min-h-[50vh]">
+                ${tabContent}
+            </div>
+        `;
+    },
+
+    radarContent(user, isMe) {
+        const score = isMe ? '85%' : 'A+';
+        const followers = isMe ? Store.state.following.length * 24 : 124;
+
+        return `
+            <div class="px-6 space-y-4 pb-10 pt-4">
+                <div class="p-8 rounded-[32px] radar-gradient text-white relative overflow-hidden shadow-2xl">
+                    <div class="absolute -right-4 -bottom-4 opacity-10"><i data-lucide="bar-chart" size="140"></i></div>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-yellow-400 mb-2">Consistency Score</p>
+                    <h2 class="text-6xl font-black italic tracking-tighter">${score}</h2>
+                    <p class="text-xs text-gray-300 mt-6 leading-relaxed font-medium">Pengaruh portofolio meningkat. Bukti kerja terekam secara solid di ekosistem Prakarsa.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white p-5 rounded-3xl bento-card custom-shadow flex flex-col justify-between h-32">
+                        <div class="w-10 h-10 bg-emerald-50 text-emerald-500 rounded-xl flex items-center justify-center"><i data-lucide="users" size="20"></i></div>
+                        <div>
+                            <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Audiens</p>
+                            <h3 class="text-2xl font-900 mt-1">${followers}</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl bento-card custom-shadow flex flex-col justify-between h-32">
+                        <div class="w-10 h-10 bg-purple-50 text-purple-500 rounded-xl flex items-center justify-center"><i data-lucide="zap" size="20"></i></div>
+                        <div>
+                            <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Top Topik</p>
+                            <h3 class="text-sm font-900 mt-1 uppercase text-black">UI Design</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl bento-card custom-shadow mt-4">
+                    <div class="flex justify-between items-center mb-6">
+                        <h4 class="font-bold text-sm text-black">Traksi Bulanan</h4>
+                    </div>
+                    <div class="flex items-end justify-between h-32 gap-2 px-2">
+                        ${[30, 50, 40, 85, 70].map((h, i) => `<div class="w-full ${i===3 ? 'bg-yellow-400 shadow-lg shadow-yellow-200' : 'bg-gray-100'} rounded-t-xl transition-all hover:bg-yellow-300 cursor-pointer relative group" style="height: ${h}%"><div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-black text-white text-[10px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">${h}k</div></div>`).join('')}
+                    </div>
+                    <div class="flex justify-between mt-4 text-[10px] font-bold text-gray-400 px-1 uppercase tracking-widest">
+                        <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    editor() {
+        return `
+            <div class="flex flex-col min-h-screen bg-white">
+                <header class="p-6 flex justify-between items-center border-b border-gray-50 sticky top-0 bg-white z-10">
+                    <button onclick="Router.navigate('home')" class="text-gray-400 font-bold text-sm btn-active hover:text-black transition-colors">Batal</button>
+                    <h2 class="font-900 text-sm uppercase tracking-widest">Tulis Sesuatu</h2>
+                    <button onclick="Actions.createPost()" class="bg-yellow-400 text-black px-6 py-2.5 rounded-full font-bold text-sm btn-active shadow-md hover:shadow-lg transition-all">Kirim</button>
+                </header>
+                <div class="p-6 flex flex-col flex-1">
+                    <div class="flex items-center justify-between mb-6 bg-gray-50 p-3 rounded-2xl border border-gray-100">
+                        <div class="flex items-center gap-3">
+                            ${Components.avatar(Store.state.users[Store.state.currentUser], "w-10 h-10")}
+                            <div>
+                                <p class="text-xs font-bold text-black">${Store.state.users[Store.state.currentUser].name}</p>
+                                <select id="post-visibility" class="text-[10px] bg-transparent text-gray-500 font-bold uppercase tracking-widest outline-none border-none p-0 focus:ring-0 cursor-pointer">
+                                    <option value="public">🌐 Publik (Beranda)</option>
+                                    <option value="private">🔒 Catatan Pribadi</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <textarea id="post-input" placeholder="Tulis keluh kesah, bagikan link YouTube/Spotify, atau buka obrolan seru..." class="flex-1 bg-transparent border-none focus:ring-0 text-lg font-medium placeholder-gray-400 resize-none outline-none leading-relaxed" autofocus></textarea>
+                </div>
+                
+                <div class="p-6 border-t border-gray-50 flex items-center gap-4 bg-white">
+                    <button class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center text-gray-400 hover:text-black hover:bg-gray-100 transition-colors"><i data-lucide="image" size="20"></i></button>
+                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Paste link sosmed/lagu akan ter-embed otomatis</p>
+                </div>
+            </div>
+        `;
+    }
+};
+
+/**
+ * ==========================================
+ * MODULE: ACTIONS (Logika Interaksi)
+ * ==========================================
+ */
+const Actions = {
+    createPost() {
+        const text = document.getElementById('post-input').value;
+        const visibility = document.getElementById('post-visibility').value;
+
+        if(!text.trim()) return UI.showToast("Postingan nggak boleh kosong bos.");
+
+        const newPost = {
+            id: Date.now(), uid: Store.state.currentUser, content: text, img: null, likes: 0, comments: [], isLiked: false, time: 'Baru saja', projectId: null, visibility: visibility, isNew: true
+        };
+
+        Store.state.posts.unshift(newPost);
+        Store.save();
+        
+        if (visibility === 'private') {
+            Router.navigate('profile', {uid: Store.state.currentUser, tab: 'posts', subtab: 'pribadi'});
+            UI.showToast("Disimpan ke Catatan Pribadi!");
+        } else {
+            Router.navigate('home');
+            UI.showToast("Sip, berhasil di-posting!");
+            
+            setTimeout(() => {
+                const postObj = Store.state.posts.find(p => p.id === newPost.id);
+                if(postObj) postObj.isNew = false;
+            }, 3000);
+        }
+    },
+
+    sendMessage(targetId) {
+        const input = document.getElementById('chat-input');
+        const text = input.value;
+        if(!text.trim()) return;
+
+        Store.state.messages.push({
+            id: Date.now(), from: Store.state.currentUser, to: targetId, text: text, time: 'Baru saja', read: false
+        });
+        Store.save();
+        input.value = '';
+        Router.render();
+        SoundManager.playMessage(); 
+
+        setTimeout(() => {
+            const botReplies = [
+                "Haha bisa aja lu. Ntar gue cek detailnya ya.",
+                "Oke sip, noted bro.",
+                "Boleh juga tuh idenya. Nanti dibahas lagi.",
+                "Gue lagi di jalan nih, ntar gue bales agak panjangan ya."
+            ];
+            const randomReply = botReplies[Math.floor(Math.random() * botReplies.length)];
+
+            Store.state.messages.push({
+                id: Date.now(), from: targetId, to: Store.state.currentUser, text: randomReply, time: 'Baru saja', read: false
+            });
+            Store.save();
+            
+            if(Router.current === 'chatRoom' && Router.params.targetId === targetId) {
+                Router.render();
+                SoundManager.playMessage(); 
+            } else {
+                Store.createNotification(Store.state.currentUser, 'message', 'ngirim pesan nih', targetId);
+                Router.updateNavUI();
+            }
+        }, 3500);
+    },
+
+    toggleLike(postId) {
+        const post = Store.state.posts.find(p => p.id === postId);
+        if(post) {
+            post.isLiked = !post.isLiked;
+            post.likes += post.isLiked ? 1 : -1;
+            Store.save();
+            Router.render();
+        }
+    },
+
+    toggleSave(postId) {
+        if(!Store.state.savedPosts) Store.state.savedPosts = [];
+        const index = Store.state.savedPosts.indexOf(postId);
+        if(index > -1) {
+            Store.state.savedPosts.splice(index, 1);
+            UI.showToast("Dihapus dari Koleksi");
+        } else {
+            Store.state.savedPosts.push(postId);
+            UI.showToast("Disimpan ke tab Koleksi!");
+        }
+        Store.save();
+        Router.render();
+    },
+
+    toggleFollow(uid) {
+        if(!Store.state.following) Store.state.following = [];
+        const index = Store.state.following.indexOf(uid);
+        
+        if (index > -1) {
+            Store.state.following.splice(index, 1);
+            UI.showToast(`Batal ngikutin ${Store.state.users[uid].name}`);
+        } else {
+            Store.state.following.push(uid);
+            UI.showToast(`Sekarang lu ngikutin ${Store.state.users[uid].name}`);
+            Store.createNotification(uid, 'follow', 'mulai ngikutin lu.', Store.state.currentUser);
+        }
+        Store.save();
+        Router.render(); 
+    },
+
+    submitComment(postId) {
+        const input = document.getElementById('comment-input');
+        const text = input.value.trim();
+        if(!text) return;
+        
+        const post = Store.state.posts.find(p => p.id === postId);
+        if(post) {
+            post.comments.push({ id: Date.now(), uid: Store.state.currentUser, text: text });
+            Store.save();
+            input.value = '';
+            UI.renderCommentsList(postId);
+            
+            // Render ulang view di belakang layar biar angka komen nambah
+            if(Router.current === 'home' || Router.current === 'profile') {
+                Router.render();
+            }
+        }
+    }
+};
+
+/**
+ * ==========================================
+ * UTILITY UI
+ * ==========================================
+ */
+const UI = {
+    activePostId: null,
+
+    showToast(message) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'bg-black text-white px-5 py-3.5 rounded-2xl text-sm font-medium toast-notif flex items-center gap-3 shadow-2xl';
+        toast.innerHTML = `<i data-lucide="check-circle" size="18" class="text-yellow-400"></i> <span class="flex-1">${message}</span>`;
+        container.appendChild(toast);
+        lucide.createIcons();
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-20px)';
+            toast.style.transition = 'all 0.4s';
+            setTimeout(() => toast.remove(), 400);
+        }, 3000);
+    },
+
+    openComments(postId) {
+        this.activePostId = postId;
+        const modal = document.getElementById('comment-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        
+        // Atur tombol kirim untuk memicu fungsi dengan ID post yang benar
+        const btn = document.getElementById('send-comment-btn');
+        btn.onclick = () => Actions.submitComment(postId);
+        
+        this.renderCommentsList(postId);
+        lucide.createIcons();
+    },
+    
+    closeComments() {
+        const modal = document.getElementById('comment-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        this.activePostId = null;
+    },
+    
+    renderCommentsList(postId) {
+        const post = Store.state.posts.find(p => p.id === postId);
+        if(!post) return;
+        
+        document.getElementById('comment-count').innerText = post.comments.length;
+        const listEl = document.getElementById('comment-list');
+        
+        if(post.comments.length === 0) {
+            listEl.innerHTML = '<div class="h-full flex flex-col items-center justify-center text-gray-400"><i data-lucide="message-square-dashed" size="32" class="mb-2 opacity-50"></i><p class="text-xs font-bold">Jadilah yang pertama berkomentar.</p></div>';
+        } else {
+            listEl.innerHTML = post.comments.map(c => {
+                const u = Store.state.users[c.uid];
+                return `
+                    <div class="flex gap-3">
+                        ${Components.avatar(u, "w-8 h-8 shrink-0 mt-1")}
+                        <div class="flex-1 bg-white p-3 rounded-2xl rounded-tl-none border border-gray-100 shadow-sm">
+                            <p class="text-[11px] font-bold text-gray-900 flex items-center gap-1">${u.name} ${u.verified ? '<i data-lucide="badge-check" size="10" class="text-blue-500"></i>' : ''}</p>
+                            <p class="text-[13px] text-gray-700 mt-1 leading-relaxed">${c.text}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // Animasi auto-scroll ke bawah saat komentar baru masuk
+        setTimeout(() => listEl.scrollTop = listEl.scrollHeight, 50);
+        lucide.createIcons();
+    },
+
+    showImage(url, text) {
+        const overlay = document.getElementById('img-preview');
+        document.getElementById('preview-src').src = url;
+        document.getElementById('preview-text').innerHTML = text || ''; 
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+        lucide.createIcons();
+    }
+};
+
+/**
+ * ==========================================
+ * INITIALIZATION
+ * ==========================================
+ */
+window.onload = () => {
+    Store.init();
+    Router.navigate(Store.state.currentUser ? 'home' : 'auth');
+    if(Store.state.currentUser) {
+        Simulation.start(); // Pastikan simulasi jalan kalau udah login
+    }
+};
+</script>
+
+</body>
+</html>
